@@ -12,6 +12,7 @@
 namespace Zenstruck\Foundry\Persistence;
 
 use Zenstruck\Foundry\Configuration;
+use Zenstruck\Foundry\Object\PropertyLocator;
 use Zenstruck\Foundry\Persistence\Event\AfterPersist;
 
 /**
@@ -129,13 +130,48 @@ final class PersistedObjectsTracker
         // resetAsLazyGhost() destroys the object's state: capture it so it can be
         // restored if the database row no longer exists when the ghost initializes
         $snapshot = (array) $object;
-        $reflector->resetAsLazyGhost($object, static function($object) use ($snapshot, $id) {
+        $identifiers = self::identifiers($object, \array_keys($id));
+        $reflector->resetAsLazyGhost($object, static function($object) use ($snapshot, $id, $identifiers) {
             // prevent some weird recursion in some edge cases, caused by kernel.reset
             unset(self::$trackedObjects[$object]);
+
+            // autorefresh() considers that an object without identifier no longer exists
+            foreach ($identifiers as [$property]) {
+                \Closure::bind(static function() use ($object, $property) { unset($object->{$property->name}); }, null, $property->class)();
+            }
 
             Configuration::instance()->persistence()->autorefresh($object, $id, $snapshot);
 
             self::$trackedObjects[$object] = $id;
         });
+
+        // Doctrine reads the identifier without initializing the object: without it, the object looks like a new one
+        foreach ($identifiers as [$property, $value]) {
+            $property->setRawValueWithoutLazyInitialization($object, $value);
+        }
+    }
+
+    /**
+     * @param list<string> $fields
+     *
+     * @return list<array{\ReflectionProperty, mixed}>
+     */
+    private static function identifiers(object $object, array $fields): array
+    {
+        $identifiers = [];
+
+        foreach ($fields as $field) {
+            $property = PropertyLocator::find($object, $field);
+
+            // a readonly identifier is left out: once it is set, Doctrine fails to refresh the object
+            // @see https://github.com/doctrine/orm/issues/9505
+            if (!$property || $property->isReadOnly() || $property->hasHooks() || !$property->isInitialized($object)) {
+                continue;
+            }
+
+            $identifiers[] = [$property, $property->getValue($object)];
+        }
+
+        return $identifiers;
     }
 }

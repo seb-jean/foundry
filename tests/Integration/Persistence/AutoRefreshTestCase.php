@@ -96,6 +96,23 @@ abstract class AutoRefreshTestCase extends WebTestCase
     }
 
     #[Test]
+    public function doctrine_can_read_the_identifier_of_an_object_created_before_kernel_shutdown(): void
+    {
+        $object = $this->factory()->create();
+        $objectId = $object->id;
+
+        self::ensureKernelShutdown();
+        self::assertTrue((new \ReflectionClass($object))->isUninitializedLazyObject($object));
+
+        $metadata = $this->objectManager()->getClassMetadata($object::class);
+        self::assertSame(['id' => $objectId], $metadata->getIdentifierValues($object));
+
+        $this->updateObject($objectId);
+
+        self::assertSame('foo', $object->getProp1());
+    }
+
+    #[Test]
     public function it_can_refresh_many_objects(): void
     {
         [$object1, $object2] = $this->factory()->many(2)->create();

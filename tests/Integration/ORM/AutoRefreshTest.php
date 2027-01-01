@@ -204,6 +204,21 @@ final class AutoRefreshTest extends AutoRefreshTestCase
     }
 
     #[Test]
+    public function an_object_can_be_used_as_criteria_after_the_kernel_has_been_rebooted(): void
+    {
+        $client = self::createClient();
+
+        $category = CategoryFactory::createOne();
+        ContactFactory::createOne(['category' => $category]);
+
+        $client->request('GET', '/hello-world');
+        $client->request('GET', '/hello-world'); // from the second request, the kernel is rebooted
+
+        self::assertSame(1, $this->objectManager()->getRepository(ContactFactory::class())->count(['category' => $category]));
+        self::assertSame(1, ContactFactory::count(['category' => [$category]]));
+    }
+
+    #[Test]
     public function it_can_refresh_one_to_many(): void
     {
         $client = self::createClient();
