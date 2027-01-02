@@ -314,9 +314,9 @@ Using your Factory
     PostFactory::findOrCreate(['title' => 'My Title']); // returns Post
 
     PostFactory::first(); // get the first object (assumes an auto-incremented "id" column)
-    PostFactory::first('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
+    PostFactory::first('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
     PostFactory::last(); // get the last object (assumes an auto-incremented "id" column)
-    PostFactory::last('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
+    PostFactory::last('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
 
     PostFactory::truncate(); // empty the database table
 
@@ -672,10 +672,9 @@ they were added, or by priority (higher priority hooks are executed first).
 ::
 
     use App\Factory\PostFactory;
-    use Zenstruck\Foundry\Proxy;
 
     PostFactory::new()
-        ->beforeInstantiate(function(array $parameters, string $class, static $factory): array {
+        ->beforeInstantiate(function(array $parameters, string $class, PostFactory $factory): array {
             // $parameters is what will be used to instantiate the object, manipulate as required
             // $class is the class of the object being instantiated
             // $factory is the factory instance which creates the object
@@ -683,12 +682,12 @@ they were added, or by priority (higher priority hooks are executed first).
 
             return $parameters; // must return the final $parameters
         })
-        ->afterInstantiate(function(Post $object, array $parameters, static $factory): void {
+        ->afterInstantiate(function(Post $object, array $parameters, PostFactory $factory): void {
             // $object is the instantiated object
             // $parameters contains the attributes used to instantiate the object and any extras
             // $factory is the factory instance which creates the object
         })
-        ->afterPersist(function(Post $object, array $parameters, static $factory) {
+        ->afterPersist(function(Post $object, array $parameters, PostFactory $factory) {
             // this event is only called if the object was persisted
             // $object is the persisted Post object
             // $parameters contains the attributes used to instantiate the object and any extras
@@ -1076,7 +1075,7 @@ The following assumes the ``Post`` entity has a many-to-many relationship with `
     PostFactory::createMany(3, ['tags' => TagFactory::new()->many(3)]);
 
     // Example 5: create 3 Posts each with between 0 and 3 unique Tags
-    PostFactory::createMany(3, ['tags' => TagFactory::new()->many(0, 3)]);
+    PostFactory::createMany(3, ['tags' => TagFactory::new()->range(0, 3)]);
 
 Reuse Objects in Relationships
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1270,13 +1269,13 @@ Foundry can be used to create factories for entities that you don't have factori
     $repository = repository(Post::class);
 
     $repository->first(); // get the first object (assumes an auto-incremented "id" column)
-    $repository->first('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
+    $repository->first('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
     $repository->last(); // get the last object (assumes an auto-incremented "id" column)
-    $repository->last('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
+    $repository->last('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
 
     $repository->truncate(); // empty the database table
     $repository->count(); // the number of persisted Post's
-    $repository->all(); // Post[] all the persisted Post's
+    $repository->findAll(); // Post[] all the persisted Post's
 
     $repository->findBy(['author' => 'kevin']); // Post[] matching the filter
 
@@ -2153,9 +2152,10 @@ Foundry provides a mechanism to automatically refresh inside a functional test t
     {
         public function test_with_autorefresh(): void
         {
+            $client = self::createClient();
+
             $post = PostFactory::createOne(['title' => 'My Title']);
 
-            $client = self::createClient();
             $client->request('GET', "/update-post/{$post->id}", ['title' => 'New Title']);
             self::assertResponseIsSuccessful();
 
@@ -2344,9 +2344,9 @@ This library provides a *Repository Decorator* that wraps your object repositori
     $repository->count(); // number of rows in the database table
     count($repository); // equivalent to above (RepositoryDecorator implements \Countable)
     $repository->first(); // get the first object (assumes an auto-incremented "id" column)
-    $repository->first('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
+    $repository->first('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
     $repository->last(); // get the last object (assumes an auto-incremented "id" column)
-    $repository->last('createdAt'); // assuming "createdAt" is a datetime column, this will return oldest object
+    $repository->last('createdAt'); // assuming "createdAt" is a datetime column, this will return latest object
     $repository->truncate(); // delete all rows in the database table
     $repository->random(); // get a random object
     $repository->random(['author' => 'kevin']); // get a random object filtered by the passed criteria
