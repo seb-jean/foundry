@@ -301,6 +301,27 @@ final class LoadFixturesCommandTest extends KernelTestCase
      * @test
      */
     #[Test]
+    public function it_does_not_reset_database_if_one_of_the_names_is_invalid(): void
+    {
+        if (TestKernel::usesDamaDoctrineTestBundle()) {
+            self::markTestSkipped('test not applicable when using the DAMA: it somehow creates an infinite loop.');
+        }
+
+        GenericEntityFactory::createMany(5);
+
+        $this->expectException(FixtureStoryNotFound::class);
+
+        try {
+            $this->commandTester(['environment' => 'stories_as_fixtures'])->execute(['name' => ['fixture-story', 'invalid-name']]);
+        } finally {
+            GenericEntityFactory::assert()->count(5);
+        }
+    }
+
+    /**
+     * @test
+     */
+    #[Test]
     public function user_can_refuse_to_reset_database(): void
     {
         $commandTester = $this->commandTester(['environment' => 'stories_as_fixtures']);

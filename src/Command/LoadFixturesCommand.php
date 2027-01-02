@@ -65,8 +65,6 @@ final class LoadFixturesCommand extends Command
 
                 return self::SUCCESS;
             }
-
-            $this->resetDatabase();
         }
 
         /** @var array<string>|string|null $fixtureNamesOrGroups */
@@ -85,6 +83,10 @@ final class LoadFixturesCommand extends Command
         $resolvedStories = [];
         foreach (\array_unique($fixtureNamesOrGroups) as $fixtureNameOrGroup) {
             $resolvedStories[$fixtureNameOrGroup] = $this->fixtureStoryResolver->resolve($fixtureNameOrGroup);
+        }
+
+        if (!$input->getOption('append')) {
+            $this->resetDatabase();
         }
 
         if ($input->getOption('no-transaction')) {
