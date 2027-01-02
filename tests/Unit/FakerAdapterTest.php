@@ -135,6 +135,16 @@ final class FakerAdapterTest extends TestCase
     }
 
     #[Test]
+    public function unique_values_are_forgotten_between_tests(): void
+    {
+        $this->assertSame('a', (new FakerAdapter(Faker\Factory::create()))->faker()->unique()->randomElement(['a']));
+
+        FakerAdapter::reset();
+
+        $this->assertSame('a', (new FakerAdapter(Faker\Factory::create()))->faker()->unique()->randomElement(['a']));
+    }
+
+    #[Test]
     public function forced_seed_from_config_is_used(): void
     {
         $adapter = new FakerAdapter(Faker\Factory::create(), forcedFakerSeedFromConfig: 12345);

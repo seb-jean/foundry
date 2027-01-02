@@ -26,6 +26,7 @@ final class FakerAdapter
     private static bool $fakerSeedHasBeenSet = false;
     private static bool $fakerSeedIsForced = false;
     private static ?string $currentTestId = null;
+    private static ?Faker\Generator $lastFaker = null;
 
     public function __construct(
         private readonly Faker\Generator $faker,
@@ -47,7 +48,11 @@ final class FakerAdapter
             $this->seedFaker();
         }
 
-        return $this->faker;
+        if (self::$lastFaker && self::$lastFaker !== $this->faker) {
+            self::keepUniqueValues(self::$lastFaker, $this->faker);
+        }
+
+        return self::$lastFaker = $this->faker;
     }
 
     public static function resetFakerSeed(?int $forcedFakerSeed = null): void
@@ -61,11 +66,30 @@ final class FakerAdapter
     {
         self::$fakerSeedHasBeenSet = false;
         self::$currentTestId = null;
+        self::$lastFaker = null;
     }
 
     public static function setCurrentTestId(?string $testId): void
     {
         self::$currentTestId = $testId;
+    }
+
+    /**
+     * The faker is recreated each time the kernel is rebooted, like between two requests of a functional test:
+     * unique() must not return again the values it has already returned during the test.
+     */
+    private static function keepUniqueValues(Faker\Generator $from, Faker\Generator $to): void
+    {
+        $property = new \ReflectionProperty(Faker\Generator::class, 'uniqueGenerator');
+        $uniqueGenerator = $property->getValue($from);
+
+        if (!$uniqueGenerator instanceof Faker\UniqueGenerator) {
+            return;
+        }
+
+        $uniqueGenerator = clone $uniqueGenerator;
+        (new \ReflectionProperty($uniqueGenerator, 'generator'))->setValue($uniqueGenerator, $to);
+        $property->setValue($to, $uniqueGenerator);
     }
 
     private function seedFaker(): void
